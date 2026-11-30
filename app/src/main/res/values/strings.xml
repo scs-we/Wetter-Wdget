@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">GlasWetter Widget</string>
+    <string name="widget_description">Transparentes Wetter-Widget mit aktuellem Wetter und 5-Tage-Vorschau</string>
+    <string name="config_title">Ort für das Widget</string>
+    <string name="search_hint">Ort oder Postleitzahl</string>
+    <string name="search">Suchen</string>
+    <string name="search_info">Keine Standortfreigabe nötig. Suche einen Ort und tippe auf das passende Ergebnis.</string>
+    <string name="data_source">Wetterdaten: Open-Meteo</string>
+    <string name="loading">Wetter wird geladen …</string>
+    <string name="not_configured">Ort auswählen</string>
+    <string name="refresh">Aktualisieren</string>
+</resources>

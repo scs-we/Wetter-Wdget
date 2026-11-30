@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.GlasWetter" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">@color/night</item>
+        <item name="android:navigationBarColor">@color/night</item>
+    </style>
+    <style name="Theme.GlasWetter.Config" parent="Theme.GlasWetter">
+        <item name="android:windowBackground">@drawable/config_background</item>
+    </style>
+    <style name="ForecastDay"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:gravity">center</item><item name="android:textColor">@color/ink_secondary</item><item name="android:textSize">10sp</item><item name="android:textStyle">bold</item></style>
+    <style name="ForecastIcon"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:gravity">center</item><item name="android:textColor">@color/ink</item><item name="android:textSize">20sp</item><item name="android:includeFontPadding">false</item></style>
+    <style name="ForecastTemp"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:gravity">center</item><item name="android:textColor">@color/ink</item><item name="android:textSize">10sp</item></style>
+</resources>
