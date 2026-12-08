@@ -1,23 +1,45 @@
-name: Android APK
+name: GlasWetter 2.0 APK
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Projekt auschecken
+        uses: actions/checkout@v4
+      - name: Java 17 einrichten
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Gradle 8.13 einrichten
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - run: gradle :app:assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
+      - name: Android SDK einrichten
+        uses: android-actions/setup-android@v3
+      - name: Android 16 SDK installieren
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Projektstruktur prüfen
+        run: python3 tools/validate_project.py
+      - name: Installierbare APK bauen
+        run: gradle :app:clean :app:assembleDebug --stacktrace
+      - name: APK benennen und Signatur prüfen
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk GlasWetter-2.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs GlasWetter-2.0.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging GlasWetter-2.0.apk | grep -E "package:|application-label:|launchable-activity:|app-widget"
+      - name: APK als Download bereitstellen
+        uses: actions/upload-artifact@v4
         with:
-          name: GlasWetter-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: GlasWetter-2.0-installierbare-APK
+          path: GlasWetter-2.0.apk
+          if-no-files-found: error
+          retention-days: 30
