@@ -1,12 +1,14 @@
 <resources>
-    <string name="app_name">GlasWetter Widget</string>
-    <string name="widget_description">Transparentes Wetter-Widget mit aktuellem Wetter und 5-Tage-Vorschau</string>
-    <string name="config_title">Ort für das Widget</string>
+    <string name="app_name">GlasWetter 2.0</string>
+    <string name="widget_name">GlasWetter 2.0 – Großes Wetter</string>
+    <string name="widget_description">Großes blaues Wetter-Widget mit Uhr, Stundenverlauf und 5-Tage-Vorschau</string>
+    <string name="config_title">Ort für GlasWetter auswählen</string>
     <string name="search_hint">Ort oder Postleitzahl</string>
     <string name="search">Suchen</string>
     <string name="search_info">Keine Standortfreigabe nötig. Suche einen Ort und tippe auf das passende Ergebnis.</string>
-    <string name="data_source">Wetterdaten: Open-Meteo</string>
-    <string name="loading">Wetter wird geladen …</string>
-    <string name="not_configured">Ort auswählen</string>
+    <string name="data_source">Live-Wetterdaten: Open-Meteo</string>
     <string name="refresh">Aktualisieren</string>
+    <string name="change_location">Ort ändern</string>
+    <string name="go_home">Zum Startbildschirm</string>
+    <string name="home_hint">Zum Hinzufügen: Startbildschirm lange drücken → Widgets → GlasWetter 2.0</string>
 </resources>

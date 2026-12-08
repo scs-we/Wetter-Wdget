@@ -1,6 +1,8 @@
 <resources>
-    <color name="ink">#F5F8FF</color>
-    <color name="ink_secondary">#C9D7EA</color>
-    <color name="night">#07111F</color>
-    <color name="accent">#8AD8FF</color>
+    <color name="ink">#FFFFFFFF</color>
+    <color name="ink_secondary">#DEFFFFFF</color>
+    <color name="ink_muted">#B8FFFFFF</color>
+    <color name="night">#031B4E</color>
+    <color name="accent">#FFD84A</color>
+    <color name="sky">#0A75E8</color>
 </resources>

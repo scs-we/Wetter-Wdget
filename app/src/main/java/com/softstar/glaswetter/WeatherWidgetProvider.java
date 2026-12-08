@@ -3,223 +3,74 @@ package com.softstar.glaswetter;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
-import android.content.ComponentName;
-import android.content.Context;
-import android.content.Intent;
+import android.content.*;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
-
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.text.*;
+import java.util.*;
+import java.util.concurrent.*;
 
 public final class WeatherWidgetProvider extends AppWidgetProvider {
-    private static final String ACTION_REFRESH = "com.softstar.glaswetter.REFRESH";
-    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(2);
-    private static final int[] DAY_NAMES = {R.id.day1_name, R.id.day2_name, R.id.day3_name, R.id.day4_name, R.id.day5_name};
-    private static final int[] DAY_ICONS = {R.id.day1_icon, R.id.day2_icon, R.id.day3_icon, R.id.day4_icon, R.id.day5_icon};
-    private static final int[] DAY_TEMPS = {R.id.day1_temp, R.id.day2_temp, R.id.day3_temp, R.id.day4_temp, R.id.day5_temp};
+    static final String ACTION_REFRESH="com.softstar.glaswetter.REFRESH";
+    private static final ExecutorService EXECUTOR=Executors.newFixedThreadPool(2);
+    private static final int[] H_TIME={R.id.h1_time,R.id.h2_time,R.id.h3_time,R.id.h4_time,R.id.h5_time,R.id.h6_time,R.id.h7_time,R.id.h8_time};
+    private static final int[] H_ICON={R.id.h1_icon,R.id.h2_icon,R.id.h3_icon,R.id.h4_icon,R.id.h5_icon,R.id.h6_icon,R.id.h7_icon,R.id.h8_icon};
+    private static final int[] H_TEMP={R.id.h1_temp,R.id.h2_temp,R.id.h3_temp,R.id.h4_temp,R.id.h5_temp,R.id.h6_temp,R.id.h7_temp,R.id.h8_temp};
+    private static final int[] H_RAIN={R.id.h1_rain,R.id.h2_rain,R.id.h3_rain,R.id.h4_rain,R.id.h5_rain,R.id.h6_rain,R.id.h7_rain,R.id.h8_rain};
+    private static final int[] D_NAME={R.id.day1_name,R.id.day2_name,R.id.day3_name,R.id.day4_name,R.id.day5_name};
+    private static final int[] D_DATE={R.id.day1_date,R.id.day2_date,R.id.day3_date,R.id.day4_date,R.id.day5_date};
+    private static final int[] D_ICON={R.id.day1_icon,R.id.day2_icon,R.id.day3_icon,R.id.day4_icon,R.id.day5_icon};
+    private static final int[] D_TEMP={R.id.day1_temp,R.id.day2_temp,R.id.day3_temp,R.id.day4_temp,R.id.day5_temp};
+    private static final int[] D_DESC={R.id.day1_description,R.id.day2_description,R.id.day3_description,R.id.day4_description,R.id.day5_description};
 
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        if (ACTION_REFRESH.equals(intent.getAction())) {
-            int widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
-            if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                refreshAsync(context, new int[]{widgetId});
-            }
+    @Override public void onReceive(Context context,Intent intent){
+        if(ACTION_REFRESH.equals(intent.getAction())){
+            int id=intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,AppWidgetManager.INVALID_APPWIDGET_ID);
+            if(id!=AppWidgetManager.INVALID_APPWIDGET_ID) refreshAsync(context,new int[]{id}); else refreshAsync(context,allIds(context));
             return;
         }
-        super.onReceive(context, intent);
+        super.onReceive(context,intent);
     }
+    @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)renderCachedOrLoading(c,m,id);refreshAsync(c,ids);}
+    @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){renderCachedOrLoading(c,m,id);}
+    @Override public void onDeleted(Context c,int[] ids){for(int id:ids)WidgetPrefs.delete(c,id);}
 
-    @Override
-    public void onUpdate(Context context, AppWidgetManager manager, int[] widgetIds) {
-        for (int widgetId : widgetIds) renderCachedOrLoading(context, manager, widgetId);
-        refreshAsync(context, widgetIds);
+    static void requestUpdate(Context c,int id){c.sendBroadcast(new Intent(c,WeatherWidgetProvider.class).setAction(ACTION_REFRESH).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id));}
+    static void requestUpdateAll(Context c){c.sendBroadcast(new Intent(c,WeatherWidgetProvider.class).setAction(ACTION_REFRESH));}
+    private static int[] allIds(Context c){return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,WeatherWidgetProvider.class));}
+
+    private void refreshAsync(Context context,int[] ids){
+        final PendingResult pending=goAsync(); Context app=context.getApplicationContext();
+        EXECUTOR.execute(()->{try{AppWidgetManager manager=AppWidgetManager.getInstance(app);for(int id:ids)refreshOne(app,manager,id);}finally{pending.finish();}});
     }
-
-    @Override
-    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int widgetId, Bundle newOptions) {
-        renderCachedOrLoading(context, manager, widgetId);
+    private static void refreshOne(Context c,AppWidgetManager m,int id){
+        try{
+            String json=WeatherApi.fetchForecast(WidgetPrefs.latitude(c,id),WidgetPrefs.longitude(c,id));
+            WeatherData data=WeatherData.fromJson(json);long now=System.currentTimeMillis();WidgetPrefs.saveForecast(c,id,json,now);renderWeather(c,m,id,data,now,false);
+        }catch(Exception ex){String cached=WidgetPrefs.forecast(c,id);if(cached!=null)try{renderWeather(c,m,id,WeatherData.fromJson(cached),WidgetPrefs.updatedAt(c,id),true);return;}catch(Exception ignored){}renderError(c,m,id);}
     }
-
-    @Override
-    public void onDeleted(Context context, int[] widgetIds) {
-        for (int widgetId : widgetIds) WidgetPrefs.delete(context, widgetId);
+    private static void renderCachedOrLoading(Context c,AppWidgetManager m,int id){
+        String cached=WidgetPrefs.forecast(c,id);if(cached!=null)try{renderWeather(c,m,id,WeatherData.fromJson(cached),WidgetPrefs.updatedAt(c,id),false);return;}catch(Exception ignored){}
+        RemoteViews v=baseViews(c,id);v.setTextViewText(R.id.city,WidgetPrefs.city(c,id));v.setTextViewText(R.id.date,germanDate());v.setTextViewText(R.id.current_temp,"--°");v.setTextViewText(R.id.current_description,"Live-Wetter wird geladen");v.setTextViewText(R.id.current_details,"Open-Meteo wird abgerufen …");v.setImageViewResource(R.id.current_icon,R.drawable.weather_partly_cloudy);clear(v);v.setTextViewText(R.id.status,"Live-Daten · Open-Meteo · lädt …");m.updateAppWidget(id,v);
     }
-
-    static void requestUpdate(Context context, int widgetId) {
-        Intent intent = new Intent(context, WeatherWidgetProvider.class)
-                .setAction(ACTION_REFRESH)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        context.sendBroadcast(intent);
+    private static void renderWeather(Context c,AppWidgetManager m,int id,WeatherData data,long updated,boolean stale){
+        RemoteViews v=baseViews(c,id);v.setTextViewText(R.id.city,WidgetPrefs.city(c,id));v.setTextViewText(R.id.date,germanDate());v.setTextViewText(R.id.current_temp,degrees(data.temperature));v.setTextViewText(R.id.current_description,WeatherCodes.description(data.currentCode));v.setTextViewText(R.id.current_details,"Gefühlt "+degrees(data.feelsLike)+"  •  "+degrees(data.todayHigh)+" / "+degrees(data.todayLow)+"\nFeuchte "+data.humidity+" %  •  Wind "+Math.round(data.windSpeed)+" km/h");v.setImageViewResource(R.id.current_icon,WeatherCodes.image(data.currentCode,data.isDay));
+        for(int i=0;i<8;i++){if(i<data.hours.size()){WeatherData.Hour h=data.hours.get(i);v.setTextViewText(H_TIME[i],i==0?"JETZT":h.time);v.setImageViewResource(H_ICON[i],WeatherCodes.image(h.code,h.isDay));v.setTextViewText(H_TEMP[i],degrees(h.temperature));v.setTextViewText(H_RAIN[i],"💧 "+h.rainChance+"%");setHourVisibility(v,i,View.VISIBLE);}else setHourVisibility(v,i,View.INVISIBLE);}
+        for(int i=0;i<5;i++){if(i<data.forecast.size()){WeatherData.Day d=data.forecast.get(i);v.setTextViewText(D_NAME[i],d.name);v.setTextViewText(D_DATE[i],d.date);v.setImageViewResource(D_ICON[i],WeatherCodes.image(d.code,true));v.setTextViewText(D_TEMP[i],degrees(d.high)+" / "+degrees(d.low));v.setTextViewText(D_DESC[i],WeatherCodes.description(d.code));setDayVisibility(v,i,View.VISIBLE);}else setDayVisibility(v,i,View.INVISIBLE);}
+        v.setTextViewText(R.id.status,(stale?"Offline · Stand ":"Aktualisiert ")+time(updated)+" · Live-Daten von Open-Meteo");m.updateAppWidget(id,v);
     }
-
-    private void refreshAsync(Context context, int[] widgetIds) {
-        final PendingResult pending = goAsync();
-        Context appContext = context.getApplicationContext();
-        EXECUTOR.execute(() -> {
-            try {
-                AppWidgetManager manager = AppWidgetManager.getInstance(appContext);
-                for (int widgetId : widgetIds) refreshOne(appContext, manager, widgetId);
-            } finally {
-                pending.finish();
-            }
-        });
+    private static void renderError(Context c,AppWidgetManager m,int id){RemoteViews v=baseViews(c,id);v.setTextViewText(R.id.city,WidgetPrefs.city(c,id));v.setTextViewText(R.id.date,germanDate());v.setTextViewText(R.id.current_temp,"--°");v.setTextViewText(R.id.current_description,"Keine Wetterdaten");v.setTextViewText(R.id.current_details,"Zum Wiederholen auf ↻ tippen");v.setImageViewResource(R.id.current_icon,R.drawable.weather_cloudy);clear(v);v.setTextViewText(R.id.status,"Verbindung prüfen · Open-Meteo");m.updateAppWidget(id,v);}
+    private static RemoteViews baseViews(Context c,int id){
+        RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.widget_weather);
+        PendingIntent refresh=PendingIntent.getBroadcast(c,id*2,new Intent(c,WeatherWidgetProvider.class).setAction(ACTION_REFRESH).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.refresh,refresh);
+        PendingIntent config=PendingIntent.getActivity(c,id*2+1,new Intent(c,ConfigureActivity.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.city,config);
+        PendingIntent open=PendingIntent.getActivity(c,id*2+10000,new Intent(c,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);v.setOnClickPendingIntent(R.id.widget_root,open);v.setOnClickPendingIntent(R.id.refresh,refresh);v.setOnClickPendingIntent(R.id.city,config);return v;
     }
-
-    private static void refreshOne(Context context, AppWidgetManager manager, int widgetId) {
-        if (!WidgetPrefs.hasLocation(context, widgetId)) {
-            renderNotConfigured(context, manager, widgetId);
-            return;
-        }
-        try {
-            String json = WeatherApi.fetchForecast(
-                    WidgetPrefs.latitude(context, widgetId),
-                    WidgetPrefs.longitude(context, widgetId));
-            WeatherData data = WeatherData.fromJson(json);
-            long now = System.currentTimeMillis();
-            WidgetPrefs.saveForecast(context, widgetId, json, now);
-            renderWeather(context, manager, widgetId, data, now, false);
-        } catch (Exception exception) {
-            String cached = WidgetPrefs.forecast(context, widgetId);
-            if (cached != null) {
-                try {
-                    renderWeather(context, manager, widgetId, WeatherData.fromJson(cached),
-                            WidgetPrefs.updatedAt(context, widgetId), true);
-                    return;
-                } catch (Exception ignored) {
-                    // Fällt auf die klare Fehleransicht zurück.
-                }
-            }
-            renderError(context, manager, widgetId);
-        }
-    }
-
-    private static void renderCachedOrLoading(Context context, AppWidgetManager manager, int widgetId) {
-        if (!WidgetPrefs.hasLocation(context, widgetId)) {
-            renderNotConfigured(context, manager, widgetId);
-            return;
-        }
-        String cached = WidgetPrefs.forecast(context, widgetId);
-        if (cached != null) {
-            try {
-                renderWeather(context, manager, widgetId, WeatherData.fromJson(cached),
-                        WidgetPrefs.updatedAt(context, widgetId), false);
-                return;
-            } catch (Exception ignored) {
-                // Cache ungültig: Ladeansicht anzeigen.
-            }
-        }
-        RemoteViews views = baseViews(context, widgetId);
-        views.setTextViewText(R.id.city, WidgetPrefs.city(context, widgetId));
-        views.setTextViewText(R.id.current_icon, "…");
-        views.setTextViewText(R.id.current_temp, "--°");
-        views.setTextViewText(R.id.current_description, "Wetter wird geladen");
-        views.setTextViewText(R.id.current_range, "");
-        views.setTextViewText(R.id.feels_like, "");
-        clearForecast(views);
-        views.setTextViewText(R.id.status, "Open-Meteo · lädt …");
-        manager.updateAppWidget(widgetId, views);
-    }
-
-    private static void renderWeather(Context context, AppWidgetManager manager, int widgetId,
-                                      WeatherData data, long updatedAt, boolean stale) {
-        RemoteViews views = baseViews(context, widgetId);
-        views.setTextViewText(R.id.city, WidgetPrefs.city(context, widgetId));
-        views.setTextViewText(R.id.current_icon, WeatherCodes.icon(data.currentCode, data.isDay));
-        views.setTextViewText(R.id.current_temp, degrees(data.temperature));
-        views.setTextViewText(R.id.current_description, WeatherCodes.description(data.currentCode));
-        views.setTextViewText(R.id.current_range, "H " + degrees(data.todayHigh) + "  T " + degrees(data.todayLow));
-        views.setTextViewText(R.id.feels_like, "Gefühlt " + degrees(data.feelsLike));
-
-        for (int i = 0; i < 5; i++) {
-            if (i < data.forecast.size()) {
-                WeatherData.Day day = data.forecast.get(i);
-                views.setTextViewText(DAY_NAMES[i], day.name);
-                views.setTextViewText(DAY_ICONS[i], WeatherCodes.icon(day.code, true));
-                views.setTextViewText(DAY_TEMPS[i], round(day.high) + "°/" + round(day.low) + "°");
-                views.setViewVisibility(DAY_NAMES[i], View.VISIBLE);
-                views.setViewVisibility(DAY_ICONS[i], View.VISIBLE);
-                views.setViewVisibility(DAY_TEMPS[i], View.VISIBLE);
-            } else {
-                views.setViewVisibility(DAY_NAMES[i], View.INVISIBLE);
-                views.setViewVisibility(DAY_ICONS[i], View.INVISIBLE);
-                views.setViewVisibility(DAY_TEMPS[i], View.INVISIBLE);
-            }
-        }
-        String prefix = stale ? "Offline · Stand " : "Aktualisiert ";
-        views.setTextViewText(R.id.status, prefix + time(updatedAt) + " · Open-Meteo");
-        manager.updateAppWidget(widgetId, views);
-    }
-
-    private static void renderNotConfigured(Context context, AppWidgetManager manager, int widgetId) {
-        RemoteViews views = baseViews(context, widgetId);
-        views.setTextViewText(R.id.city, "Ort auswählen");
-        views.setTextViewText(R.id.current_icon, "⌖");
-        views.setTextViewText(R.id.current_temp, "--°");
-        views.setTextViewText(R.id.current_description, "Widget einrichten");
-        views.setTextViewText(R.id.current_range, "Auf den Ortsnamen tippen");
-        views.setTextViewText(R.id.feels_like, "");
-        clearForecast(views);
-        views.setTextViewText(R.id.status, "Open-Meteo");
-        manager.updateAppWidget(widgetId, views);
-    }
-
-    private static void renderError(Context context, AppWidgetManager manager, int widgetId) {
-        RemoteViews views = baseViews(context, widgetId);
-        views.setTextViewText(R.id.city, WidgetPrefs.city(context, widgetId));
-        views.setTextViewText(R.id.current_icon, "!");
-        views.setTextViewText(R.id.current_temp, "--°");
-        views.setTextViewText(R.id.current_description, "Keine Wetterdaten");
-        views.setTextViewText(R.id.current_range, "Zum Wiederholen ↻ tippen");
-        views.setTextViewText(R.id.feels_like, "");
-        clearForecast(views);
-        views.setTextViewText(R.id.status, "Verbindung prüfen · Open-Meteo");
-        manager.updateAppWidget(widgetId, views);
-    }
-
-    private static RemoteViews baseViews(Context context, int widgetId) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_weather);
-
-        Intent refreshIntent = new Intent(context, WeatherWidgetProvider.class)
-                .setAction(ACTION_REFRESH)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        PendingIntent refresh = PendingIntent.getBroadcast(context, widgetId * 2, refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        views.setOnClickPendingIntent(R.id.refresh, refresh);
-
-        Intent configureIntent = new Intent(context, ConfigureActivity.class)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
-        PendingIntent configure = PendingIntent.getActivity(context, widgetId * 2 + 1, configureIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        views.setOnClickPendingIntent(R.id.city, configure);
-        return views;
-    }
-
-    private static void clearForecast(RemoteViews views) {
-        for (int i = 0; i < 5; i++) {
-            views.setTextViewText(DAY_NAMES[i], "");
-            views.setTextViewText(DAY_ICONS[i], "");
-            views.setTextViewText(DAY_TEMPS[i], "");
-        }
-    }
-
-    private static String degrees(double value) {
-        return round(value) + "°";
-    }
-
-    private static long round(double value) {
-        return Math.round(value);
-    }
-
-    private static String time(long timestamp) {
-        if (timestamp <= 0) return "--:--";
-        DateFormat format = new SimpleDateFormat("HH:mm", Locale.GERMANY);
-        return format.format(new Date(timestamp));
-    }
+    private static void clear(RemoteViews v){for(int i=0;i<8;i++){v.setTextViewText(H_TIME[i],"");v.setTextViewText(H_TEMP[i],"");v.setTextViewText(H_RAIN[i],"");}for(int i=0;i<5;i++){v.setTextViewText(D_NAME[i],"");v.setTextViewText(D_DATE[i],"");v.setTextViewText(D_TEMP[i],"");v.setTextViewText(D_DESC[i],"");}}
+    private static void setHourVisibility(RemoteViews v,int i,int x){v.setViewVisibility(H_TIME[i],x);v.setViewVisibility(H_ICON[i],x);v.setViewVisibility(H_TEMP[i],x);v.setViewVisibility(H_RAIN[i],x);}
+    private static void setDayVisibility(RemoteViews v,int i,int x){v.setViewVisibility(D_NAME[i],x);v.setViewVisibility(D_DATE[i],x);v.setViewVisibility(D_ICON[i],x);v.setViewVisibility(D_TEMP[i],x);v.setViewVisibility(D_DESC[i],x);}
+    private static String degrees(double x){return Math.round(x)+"°";}
+    private static String time(long ts){return ts<=0?"--:--":new SimpleDateFormat("HH:mm",Locale.GERMANY).format(new Date(ts));}
+    static String germanDate(){String s=new SimpleDateFormat("EEEE, d. MMMM",Locale.GERMANY).format(new Date());return Character.toUpperCase(s.charAt(0))+s.substring(1);}
 }

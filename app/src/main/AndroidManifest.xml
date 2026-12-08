@@ -6,23 +6,34 @@
         android:allowBackup="true"
         android:icon="@drawable/ic_weather_app"
         android:label="@string/app_name"
+        android:resizeableActivity="true"
         android:supportsRtl="true"
-        android:theme="@style/Theme.GlasWetter">
+        android:theme="@style/Theme.GlasWetter"
+        android:usesCleartextTraffic="false">
 
         <activity
-            android:name=".ConfigureActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.GlasWetter.Config">
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ConfigureActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GlasWetter.Config" />
+
         <receiver
             android:name=".WeatherWidgetProvider"
-            android:exported="false">
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.softstar.glaswetter.REFRESH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
